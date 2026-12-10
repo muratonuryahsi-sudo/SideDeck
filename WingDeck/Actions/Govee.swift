@@ -16,6 +16,9 @@ nonisolated enum GoveeCommand: Equatable, Sendable {
     case toggle
     /// Helligkeit 1…100.
     case brightness(Int)
+    case color(RGBColor)
+    /// Weißton in Kelvin (Govee-LAN akzeptiert 2000…9000).
+    case colorTemperature(Int)
 
     init?(parsing text: String) {
         let normalized = text.trimmingCharacters(in: .whitespaces).lowercased()
@@ -23,6 +26,14 @@ nonisolated enum GoveeCommand: Equatable, Sendable {
         case "on": self = .turn(on: true)
         case "off": self = .turn(on: false)
         case "toggle": self = .toggle
+        case _ where normalized.hasPrefix("color"):
+            let hex = normalized.dropFirst("color".count).trimmingCharacters(in: CharacterSet(charactersIn: " :=#"))
+            guard hex.count == 6, let packed = Int(hex, radix: 16) else { return nil }
+            self = .color(RGBColor(packed: packed))
+        case _ where normalized.hasPrefix("kelvin"):
+            let number = normalized.dropFirst("kelvin".count).trimmingCharacters(in: CharacterSet(charactersIn: " :=k"))
+            guard let value = Int(number) else { return nil }
+            self = .colorTemperature(min(max(value, 2000), 9000))
         default:
             guard normalized.hasPrefix("brightness") else { return nil }
             let number = normalized.dropFirst("brightness".count)
@@ -53,8 +64,12 @@ nonisolated struct GoveeDevice: Equatable, Sendable, Codable {
 }
 
 nonisolated struct GoveeStatus: Equatable, Sendable {
-    let isOn: Bool
-    let brightness: Int
+    var isOn: Bool
+    var brightness: Int
+    /// Aktuelle RGB-Farbe; bei Weißlicht meist Schwarz, dann zählt `kelvin`.
+    var color: RGBColor? = nil
+    /// 0, wenn die Lampe im Farbmodus ist.
+    var kelvin: Int = 0
 }
 
 /// JSON-Nachrichten der Govee-LAN-API.
@@ -63,6 +78,12 @@ nonisolated enum GoveeMessage {
     static var status: Data { encode(cmd: "devStatus", data: [:]) }
     static func turn(on: Bool) -> Data { encode(cmd: "turn", data: ["value": on ? 1 : 0]) }
     static func brightness(_ value: Int) -> Data { encode(cmd: "brightness", data: ["value": value]) }
+    static func color(_ color: RGBColor) -> Data {
+        encode(cmd: "colorwc", data: ["color": ["r": color.red, "g": color.green, "b": color.blue], "colorTemInKelvin": 0])
+    }
+    static func colorTemperature(_ kelvin: Int) -> Data {
+        encode(cmd: "colorwc", data: ["color": ["r": 0, "g": 0, "b": 0], "colorTemInKelvin": kelvin])
+    }
 
     static func parseScan(_ data: Data) -> GoveeDevice? {
         guard let payload = payload(of: data, cmd: "scan"),
@@ -75,7 +96,13 @@ nonisolated enum GoveeMessage {
     static func parseStatus(_ data: Data) -> GoveeStatus? {
         guard let payload = payload(of: data, cmd: "devStatus"),
               let onOff = payload["onOff"] as? Int else { return nil }
-        return GoveeStatus(isOn: onOff == 1, brightness: payload["brightness"] as? Int ?? 0)
+        var color: RGBColor?
+        if let rgb = payload["color"] as? [String: Any],
+           let r = rgb["r"] as? Int, let g = rgb["g"] as? Int, let b = rgb["b"] as? Int {
+            color = RGBColor(red: r, green: g, blue: b)
+        }
+        return GoveeStatus(isOn: onOff == 1, brightness: payload["brightness"] as? Int ?? 0,
+                           color: color, kelvin: payload["colorTemInKelvin"] as? Int ?? 0)
     }
 
     private static func encode(cmd: String, data: [String: Any]) -> Data {
@@ -133,6 +160,20 @@ actor GoveeLAN {
         }
     }
 
+    /// Aktueller Zustand für die Light-Seite. Scannt neu, wenn das Gerät nicht bekannt ist oder nicht antwortet.
+    func status(device selector: String?) async throws -> GoveeStatus {
+        for attempt in 0..<2 {
+            if attempt == 1 || GoveeDevice.select(selector, from: devices) == nil {
+                try await refreshDevices()
+            }
+            if let device = GoveeDevice.select(selector, from: devices),
+               let status = try await Self.queryStatus(ip: device.ip) {
+                return status
+            }
+        }
+        throw ActionError(message: Self.noDeviceMessage(selector: selector, devices: devices))
+    }
+
     /// `true`, wenn das Gerät geantwortet hat und den gewünschten Zustand meldet.
     private func execute(_ command: GoveeCommand, on device: GoveeDevice) async throws -> Bool {
         let target: (isOn: Bool?, brightness: Int?)
@@ -147,6 +188,13 @@ actor GoveeLAN {
         case .brightness(let value):
             try Self.send(GoveeMessage.brightness(value), to: device.ip, port: Self.commandPort)
             target = (nil, value)
+        case .color(let color):
+            // Farbe/Weißton werden nur auf Erreichbarkeit geprüft: die Lampe meldet sie leicht gerundet zurück.
+            try Self.send(GoveeMessage.color(color), to: device.ip, port: Self.commandPort)
+            target = (nil, nil)
+        case .colorTemperature(let kelvin):
+            try Self.send(GoveeMessage.colorTemperature(kelvin), to: device.ip, port: Self.commandPort)
+            target = (nil, nil)
         }
 
         // Die Lampe übernimmt Befehle mit kurzer Verzögerung: bis zu dreimal nachfragen.

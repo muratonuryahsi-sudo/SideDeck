@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let systemStats = SystemStatsProvider()
     let deckStore = DeckConfigStore()
     let accessibility = AccessibilityPermission()
+    let light = LightController()
     private let actionRunner = ActionRunner()
     private var window: DeckWindow?
 
@@ -47,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .environment(systemStats)
                 .environment(deckStore)
                 .environment(accessibility)
+                .environment(light)
         )
         // Die Fenstergröße bestimmt der DisplayManager, nicht der SwiftUI-Inhalt.
         hostingView.sizingOptions = []

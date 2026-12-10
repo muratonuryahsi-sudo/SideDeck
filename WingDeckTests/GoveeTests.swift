@@ -14,6 +14,10 @@ struct GoveeCommandTests {
         #expect(GoveeCommand(parsing: "toggle") == .toggle)
         #expect(GoveeCommand(parsing: "brightness:40") == .brightness(40))
         #expect(GoveeCommand(parsing: "brightness 75%") == .brightness(75))
+        #expect(GoveeCommand(parsing: "color:#FF8800") == .color(RGBColor(red: 255, green: 136, blue: 0)))
+        #expect(GoveeCommand(parsing: "kelvin:2700") == .colorTemperature(2700))
+        #expect(GoveeCommand(parsing: "kelvin:99999") == .colorTemperature(9000))
+        #expect(GoveeCommand(parsing: "color:#XYZ") == nil)
     }
 
     @Test func helligkeitWirdBegrenzt() {
@@ -57,7 +61,7 @@ struct GoveeMessageTests {
     @Test func parstStatusAntwort() throws {
         let response = #"{"msg":{"cmd":"devStatus","data":{"onOff":0,"brightness":42,"color":{"r":255,"g":0,"b":0},"colorTemInKelvin":0}}}"#
         let status = try #require(GoveeMessage.parseStatus(Data(response.utf8)))
-        #expect(status == GoveeStatus(isOn: false, brightness: 42))
+        #expect(status == GoveeStatus(isOn: false, brightness: 42, color: RGBColor(red: 255, green: 0, blue: 0), kelvin: 0))
     }
 
     @Test func fremdeAntwortenWerdenIgnoriert() {

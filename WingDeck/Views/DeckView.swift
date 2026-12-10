@@ -9,6 +9,7 @@ import SwiftUI
 enum DeckPage: String, CaseIterable, Identifiable {
     case system = "System"
     case actions = "Actions"
+    case light = "Light"
 
     var id: Self { self }
 
@@ -16,6 +17,7 @@ enum DeckPage: String, CaseIterable, Identifiable {
         switch self {
         case .system: "gauge.with.dots.needle.67percent"
         case .actions: "square.grid.3x3.fill"
+        case .light: "lightbulb.fill"
         }
     }
 }
@@ -38,6 +40,7 @@ struct DeckView: View {
                     switch page {
                     case .system: SystemPageView(orientation: orientation)
                     case .actions: ActionsPageView(orientation: orientation, runner: runner)
+                    case .light: LightPageView(orientation: orientation)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
