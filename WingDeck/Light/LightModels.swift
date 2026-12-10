@@ -157,6 +157,24 @@ nonisolated struct CloudDevice: Equatable, Sendable, Codable {
     }
 }
 
+/// Segmente gleicher Farbe, die in einer Cloud-Anfrage gesetzt werden.
+nonisolated struct SegmentGroup: Equatable, Sendable {
+    let color: RGBColor
+    let segments: [Int]
+
+    /// Bündelt gleiche Farben (Reihenfolge des ersten Auftretens). Segmente in `base` werden
+    /// übersprungen: Sie haben diese Farbe nach einem Ganzlampen-Farbbefehl schon.
+    static func grouping(_ colors: [RGBColor], skipping base: RGBColor? = nil) -> [SegmentGroup] {
+        var order: [RGBColor] = []
+        var members: [RGBColor: [Int]] = [:]
+        for (index, color) in colors.enumerated() where color != base {
+            if members[color] == nil { order.append(color) }
+            members[color, default: []].append(index)
+        }
+        return order.map { SegmentGroup(color: $0, segments: members[$0] ?? []) }
+    }
+}
+
 nonisolated struct LightScene: Equatable, Hashable, Sendable, Codable, Identifiable {
     let name: String
     let value: JSONValue

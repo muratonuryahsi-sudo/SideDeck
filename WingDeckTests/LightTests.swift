@@ -144,3 +144,16 @@ struct LightPresetTests {
         #expect(!reloaded.presets.contains { $0.name == "Abend" })
     }
 }
+
+struct SegmentGroupTests {
+    @Test func buendeltGleicheFarbenUndUeberspringtBasis() {
+        let red = RGBColor(packed: 0xFF0000), green = RGBColor(packed: 0x00FF00), blue = RGBColor(packed: 0x0000FF)
+        #expect(SegmentGroup.grouping([red, green, red, blue]) == [
+            SegmentGroup(color: red, segments: [0, 2]),
+            SegmentGroup(color: green, segments: [1]),
+            SegmentGroup(color: blue, segments: [3]),
+        ])
+        #expect(SegmentGroup.grouping([red, green, red], skipping: red) == [SegmentGroup(color: green, segments: [1])])
+        #expect(SegmentGroup.grouping([red, red], skipping: red).isEmpty)
+    }
+}

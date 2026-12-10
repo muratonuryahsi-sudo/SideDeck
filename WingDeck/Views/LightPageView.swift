@@ -98,12 +98,20 @@ struct LightPageView: View {
         RGBColor(packed: 0x8A2BE2), RGBColor(packed: 0xFF2D95), RGBColor(packed: 0xFFFFFF),
     ]
 
+    private var colorTitle: String {
+        guard light.hasSelection else { return "Farbe (ganze Lampe)" }
+        var parts: [String] = []
+        if light.centerSelected { parts.append("Mitte") }
+        if !light.selectedSegments.isEmpty { parts.append("\(light.selectedSegments.count) Ring-Segment(e)") }
+        return "Farbe für " + parts.joined(separator: " + ")
+    }
+
     private var colorCard: some View {
         let colorBinding = Binding<Color>(
             get: { light.color.swiftUI },
             set: { light.pickColor(RGBColor($0)) }
         )
-        return Card(title: light.selectedSegments.isEmpty ? "Farbe" : "Farbe für \(light.selectedSegments.count) Segment(e)") {
+        return Card(title: colorTitle) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
                 ForEach(Self.swatches, id: \.self) { swatch in
                     Button { light.setColor(swatch) } label: {
@@ -127,17 +135,20 @@ struct LightPageView: View {
         @Bindable var light = light
         return Card(title: "Segmente") {
             VStack(spacing: 14) {
-                SegmentRing(colors: light.segmentColors, selection: $light.selectedSegments)
+                SegmentRing(colors: light.segmentColors, centerColor: light.centerColor,
+                            whiteMode: light.isWhiteMode, kelvin: light.kelvin,
+                            selection: $light.selectedSegments, centerSelected: $light.centerSelected)
                     .frame(width: 240, height: 240)
                     .frame(maxWidth: .infinity)
-                Text(light.selectedSegments.isEmpty
-                     ? "Segment antippen, dann Farbe wählen"
-                     : "Ausgewählt: \(light.selectedSegments.sorted().map { String($0 + 1) }.joined(separator: ", "))")
+                Text(light.isWhiteMode
+                     ? "Weißmodus: nur die Mitte leuchtet. Farbe wählen schaltet den Ring wieder an."
+                     : "Mitte oder Ring-Segmente antippen, dann Farbe wählen. Ohne Auswahl: ganze Lampe.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 HStack {
-                    Button("Alle") { light.selectedSegments = Set(0..<light.segmentCount) }
-                    Button("Keine") { light.selectedSegments = [] }
+                    Button("Mitte") { light.centerSelected = true; light.selectedSegments = [] }
+                    Button("Ring") { light.centerSelected = false; light.selectedSegments = Set(0..<light.segmentCount) }
+                    Button("Keine") { light.centerSelected = false; light.selectedSegments = [] }
                     Spacer()
                     Button { light.applyRainbow() } label: { Label("Regenbogen", systemImage: "rainbow") }
                     Button { light.applyGradient() } label: { Label("Verlauf", systemImage: "circle.lefthalf.filled") }
@@ -283,19 +294,37 @@ private struct LabeledSlider: View {
 /// Ring aus Segmenten; Antippen wählt ein Segment an oder ab.
 private struct SegmentRing: View {
     let colors: [RGBColor]
+    let centerColor: RGBColor
+    /// Im Weißmodus ist der Ring aus und die Mitte weiß.
+    let whiteMode: Bool
+    let kelvin: Double
     @Binding var selection: Set<Int>
+    @Binding var centerSelected: Bool
+
+    private var centerFill: Color {
+        guard whiteMode else { return centerColor.swiftUI }
+        let t = min(max((kelvin - 2200) / 4300, 0), 1)
+        return Color(red: 1, green: 0.8 + 0.15 * t, blue: 0.55 + 0.45 * t)
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let size = min(proxy.size.width, proxy.size.height)
             let count = max(colors.count, 1)
             ZStack {
+                Circle()
+                    .fill(centerFill)
+                    .overlay(Circle().stroke(.white, lineWidth: centerSelected ? 4 : 0))
+                    .overlay(Text("Mitte").font(.caption.bold()).foregroundStyle(.black.opacity(0.55)))
+                    .frame(width: size * 0.48, height: size * 0.48)
+                    .contentShape(Circle())
+                    .onTapGesture { centerSelected.toggle() }
                 ForEach(colors.indices, id: \.self) { index in
                     let gap = 2.0
                     let start = Angle.degrees(Double(index) / Double(count) * 360 - 90 + gap)
                     let end = Angle.degrees(Double(index + 1) / Double(count) * 360 - 90 - gap)
                     SegmentShape(start: start, end: end, thickness: size * 0.2)
-                        .fill(colors[index].swiftUI)
+                        .fill(whiteMode ? Color.white.opacity(0.08) : colors[index].swiftUI)
                         .overlay(
                             SegmentShape(start: start, end: end, thickness: size * 0.2)
                                 .stroke(.white, lineWidth: selection.contains(index) ? 4 : 0)

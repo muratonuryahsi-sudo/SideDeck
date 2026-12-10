@@ -8,6 +8,12 @@ import Observation
 
 /// Zustand und Befehle der Light-Seite. Schnelle Befehle (an/aus, Helligkeit, Farbe, Weißton) gehen
 /// lokal über LAN, Szenen und Segmente über die Govee-Cloud.
+///
+/// Verhalten der H60A1 (an der Lampe geprüft):
+/// - Weißton (Kelvin) schaltet in den Weißmodus: nur das Mittellicht leuchtet, der Ring ist aus.
+/// - Ganzlampen-Farbe färbt Mittellicht und Ring.
+/// - Segmentfarben färben nur den Ring; das Mittellicht behält die letzte Ganzlampen-Farbe.
+/// Für eine eigene Mittelfarbe also erst die Ganzlampen-Farbe senden, dann den Ring neu setzen.
 @Observable
 final class LightController {
     private(set) var device: CloudDevice?
@@ -24,9 +30,16 @@ final class LightController {
     var kelvin: Double = 4000
     var color = RGBColor.white
 
-    /// Lokales Abbild der Segmentfarben; die Lampe meldet sie nicht zurück.
+    /// Lokales Abbild der Ringfarben; die Lampe meldet sie nicht zurück.
     private(set) var segmentColors: [RGBColor] = []
     var selectedSegments: Set<Int> = []
+    /// Farbe des Mittellichts im Farbmodus.
+    private(set) var centerColor = RGBColor.white
+    var centerSelected = false
+    /// Weißmodus: Mittellicht weiß, Ring aus.
+    private(set) var isWhiteMode = false
+
+    var hasSelection: Bool { centerSelected || !selectedSegments.isEmpty }
 
     private(set) var favorites: Set<String>
     private(set) var presets: [LightPreset]
@@ -82,7 +95,7 @@ final class LightController {
                     apply(status)
                 }
                 if segmentColors.count != device.colorSegmentCount {
-                    segmentColors = Array(repeating: color, count: device.colorSegmentCount)
+                    segmentColors = Array(repeating: centerColor, count: device.colorSegmentCount)
                 }
                 if device.has("lightScene") {
                     scenes = try await GoveeCloud.shared.scenes(for: device)
@@ -96,10 +109,12 @@ final class LightController {
     private func apply(_ status: GoveeStatus) {
         isOn = status.isOn
         brightness = Double(max(status.brightness, 1))
+        isWhiteMode = status.kelvin > 0
         if status.kelvin > 0 {
             kelvin = Double(status.kelvin)
         } else if let color = status.color {
             self.color = color
+            centerColor = color
         }
     }
 
@@ -120,6 +135,7 @@ final class LightController {
     func commitKelvin() {
         activePreset = nil
         activeScene = nil
+        isWhiteMode = true
         runLAN(.colorTemperature(Int(kelvin.rounded())))
     }
 
@@ -127,11 +143,28 @@ final class LightController {
         color = newColor
         activePreset = nil
         activeScene = nil
-        if selectedSegments.isEmpty {
+        guard hasSelection else {
+            // Ganze Lampe: Mittellicht und Ring.
+            centerColor = newColor
             segmentColors = Array(repeating: newColor, count: segmentCount)
+            isWhiteMode = false
             runLAN(.color(newColor))
+            return
+        }
+        for index in selectedSegments where index < segmentColors.count { segmentColors[index] = newColor }
+        isWhiteMode = false
+        guard let device else { return }
+        if centerSelected {
+            // Mitte: Ganzlampen-Farbe setzen, danach den Ring wiederherstellen.
+            centerColor = newColor
+            let ring = SegmentGroup.grouping(segmentColors, skipping: newColor)
+            perform {
+                try await GoveeLAN.shared.run(.color(newColor), device: device.device)
+                try await Self.sendSegments(ring, to: device)
+            }
         } else {
-            colorSelectedSegments(newColor)
+            let groups = [SegmentGroup(color: newColor, segments: selectedSegments.sorted())]
+            perform { try await Self.sendSegments(groups, to: device) }
         }
     }
 
@@ -154,6 +187,7 @@ final class LightController {
         isOn = true
         activeScene = nil
         activePreset = preset.name
+        isWhiteMode = true
         perform { [device] in
             let selector = device?.device
             try await GoveeLAN.shared.run(.turn(on: true), device: selector)
@@ -208,12 +242,6 @@ final class LightController {
         defaults.set(Array(favorites).sorted(), forKey: Self.favoritesKey)
     }
 
-    private func colorSelectedSegments(_ newColor: RGBColor) {
-        let segments = selectedSegments.sorted()
-        for index in segments where index < segmentColors.count { segmentColors[index] = newColor }
-        sendSegments([(newColor, segments)])
-    }
-
     func applyRainbow() {
         applyPerSegment(RGBColor.rainbow(count: segmentCount))
     }
@@ -224,32 +252,24 @@ final class LightController {
     }
 
     private func applyPerSegment(_ colors: [RGBColor]) {
-        guard colors.count == segmentCount, !colors.isEmpty else { return }
+        guard colors.count == segmentCount, !colors.isEmpty, let device else { return }
         segmentColors = colors
         activeScene = nil
+        activePreset = nil
+        isWhiteMode = false
         // Gleiche Farben in einer Anfrage bündeln, um das Cloud-Limit zu schonen.
-        var groups: [(RGBColor, [Int])] = []
-        for (index, color) in colors.enumerated() {
-            if let position = groups.firstIndex(where: { $0.0 == color }) {
-                groups[position].1.append(index)
-            } else {
-                groups.append((color, [index]))
-            }
-        }
-        sendSegments(groups)
+        let groups = SegmentGroup.grouping(colors)
+        perform { try await Self.sendSegments(groups, to: device) }
     }
 
-    private func sendSegments(_ groups: [(RGBColor, [Int])]) {
-        guard let device else { return }
-        perform {
-            for (color, segments) in groups {
-                let value: JSONValue = .object([
-                    "segment": .array(segments.map { .int($0) }),
-                    "rgb": .int(color.packed),
-                ])
-                try await GoveeCloud.shared.control(device, type: "devices.capabilities.segment_color_setting",
-                                                    instance: "segmentedColorRgb", value: value)
-            }
+    private static func sendSegments(_ groups: [SegmentGroup], to device: CloudDevice) async throws {
+        for group in groups {
+            let value: JSONValue = .object([
+                "segment": .array(group.segments.map { .int($0) }),
+                "rgb": .int(group.color.packed),
+            ])
+            try await GoveeCloud.shared.control(device, type: "devices.capabilities.segment_color_setting",
+                                                instance: "segmentedColorRgb", value: value)
         }
     }
 
