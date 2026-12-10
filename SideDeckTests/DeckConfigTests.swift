@@ -40,6 +40,12 @@ struct DeckConfigCodingTests {
         }
     }
 
+    @Test func nurKeysAktionenBrauchenBedienungshilfen() {
+        #expect(DeckConfig.default.needsAccessibility)
+        #expect(!DeckConfig(buttons: [DeckButton(title: "A", action: .app("Xcode"))]).needsAccessibility)
+        #expect(DeckConfig(buttons: [DeckButton(title: "K", action: .keys("cmd+c"))]).needsAccessibility)
+    }
+
     @Test func standardConfigUeberlebtRundreise() throws {
         let data = try DeckConfig.encoder.encode(DeckConfig.default)
         let decoded = try JSONDecoder().decode(DeckConfig.self, from: data)

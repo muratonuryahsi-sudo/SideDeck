@@ -97,9 +97,9 @@ final class ActionRunner {
         guard let combo = KeyCombo(parsing: text) else {
             throw ActionError(message: "Ungültige Tastenkombination: \(text)")
         }
-        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        guard AXIsProcessTrustedWithOptions(options) else {
-            throw ActionError(message: "Bedienungshilfen-Freigabe für SideDeck fehlt (Systemeinstellungen → Datenschutz & Sicherheit)")
+        // Kein System-Dialog hier: Die Actions-Seite zeigt eine Anleitung mit Direktlink (AccessibilityPermission).
+        guard AXIsProcessTrusted() else {
+            throw ActionError(message: "Bedienungshilfen-Freigabe fehlt, siehe Hinweis oben")
         }
         let source = CGEventSource(stateID: .hidSystemState)
         for keyDown in [true, false] {

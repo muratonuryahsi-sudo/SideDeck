@@ -8,6 +8,7 @@ import SwiftUI
 /// Actions-Seite: Button-Raster aus deck.json.
 struct ActionsPageView: View {
     @Environment(DeckConfigStore.self) private var store
+    @Environment(AccessibilityPermission.self) private var accessibility
     let orientation: Orientation
     let runner: ActionRunner
 
@@ -22,6 +23,10 @@ struct ActionsPageView: View {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .font(.callout)
+            }
+
+            if store.config.needsAccessibility && !accessibility.isTrusted {
+                AccessibilityHintCard()
             }
 
             ScrollView {
@@ -46,6 +51,40 @@ struct ActionsPageView: View {
             }
             .controlSize(.large)
         }
+    }
+}
+
+/// Schritt-für-Schritt-Hinweis, solange die Bedienungshilfen-Freigabe für Tastenkombinationen fehlt.
+private struct AccessibilityHintCard: View {
+    @Environment(AccessibilityPermission.self) private var accessibility
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Tastenkombinationen brauchen eine Freigabe", systemImage: "hand.raised.fill")
+                .font(.headline)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("1. „Einstellungen öffnen“ tippen: Datenschutz & Sicherheit → Bedienungshilfen öffnet sich.")
+                Text("2. Den Schalter bei **SideDeck** einschalten und mit Touch ID oder Passwort bestätigen.")
+                Text("3. Fehlt SideDeck in der Liste: unten auf „+“ tippen und diese App wählen:")
+                Text(accessibility.appPath)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            .font(.callout)
+            HStack {
+                Button("Einstellungen öffnen") { accessibility.openSettings() }
+                    .buttonStyle(.borderedProminent)
+                Button("Im Finder zeigen") { accessibility.revealAppInFinder() }
+            }
+            .controlSize(.large)
+            Text("Dieser Hinweis verschwindet automatisch, sobald die Freigabe aktiv ist.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
