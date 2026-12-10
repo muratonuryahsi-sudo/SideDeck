@@ -29,15 +29,19 @@ final class LightController {
     var selectedSegments: Set<Int> = []
 
     private(set) var favorites: Set<String>
+    private(set) var presets: [LightPreset]
+    private(set) var activePreset: String?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var errorTask: Task<Void, Never>?
     @ObservationIgnored private var pickTask: Task<Void, Never>?
     private static let favoritesKey = "lightFavoriteScenes"
+    private static let presetsKey = "lightPresets"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         favorites = Set(defaults.stringArray(forKey: Self.favoritesKey) ?? [])
+        presets = LightPreset.decodeList(defaults.data(forKey: Self.presetsKey))
     }
 
     var temperatureRange: ClosedRange<Double> {
@@ -96,22 +100,26 @@ final class LightController {
     // MARK: - Lokale Befehle
 
     func setPower(_ on: Bool) {
+        activePreset = nil
         isOn = on
         activeScene = nil
         runLAN(.turn(on: on))
     }
 
     func commitBrightness() {
+        activePreset = nil
         runLAN(.brightness(Int(brightness.rounded())))
     }
 
     func commitKelvin() {
+        activePreset = nil
         activeScene = nil
         runLAN(.colorTemperature(Int(kelvin.rounded())))
     }
 
     func setColor(_ newColor: RGBColor) {
         color = newColor
+        activePreset = nil
         activeScene = nil
         if selectedSegments.isEmpty {
             segmentColors = Array(repeating: newColor, count: segmentCount)
@@ -130,6 +138,45 @@ final class LightController {
             guard !Task.isCancelled else { return }
             self?.setColor(newColor)
         }
+    }
+
+    // MARK: - Eigene Voreinstellungen
+
+    func applyPreset(_ preset: LightPreset) {
+        kelvin = Double(preset.kelvin)
+        brightness = Double(preset.brightness)
+        isOn = true
+        activeScene = nil
+        activePreset = preset.name
+        perform { [device] in
+            let selector = device?.device
+            try await GoveeLAN.shared.run(.turn(on: true), device: selector)
+            try await GoveeLAN.shared.run(.colorTemperature(preset.kelvin), device: selector)
+            try await GoveeLAN.shared.run(.brightness(preset.brightness), device: selector)
+        }
+    }
+
+    /// Speichert den aktuellen Weißton und die Helligkeit unter dem Namen (überschreibt gleichnamige).
+    func savePreset(named rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        let preset = LightPreset(name: name, kelvin: Int(kelvin.rounded()), brightness: Int(brightness.rounded()))
+        if let index = presets.firstIndex(where: { $0.name == name }) {
+            presets[index] = preset
+        } else {
+            presets.append(preset)
+        }
+        activePreset = name
+        storePresets()
+    }
+
+    func deletePreset(_ preset: LightPreset) {
+        presets.removeAll { $0.name == preset.name }
+        storePresets()
+    }
+
+    private func storePresets() {
+        defaults.set(try? JSONEncoder().encode(presets), forKey: Self.presetsKey)
     }
 
     private func runLAN(_ command: GoveeCommand) {

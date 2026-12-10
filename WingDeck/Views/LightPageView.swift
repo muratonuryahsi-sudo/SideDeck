@@ -12,6 +12,9 @@ struct LightPageView: View {
     let orientation: Orientation
 
     @State private var search = ""
+    @State private var showScenes = false
+    @State private var isNaming = false
+    @State private var newPresetName = ""
 
     var body: some View {
         ScrollView {
@@ -24,6 +27,7 @@ struct LightPageView: View {
                 }
 
                 powerCard
+                presetCard
 
                 if orientation == .portrait {
                     colorCard
@@ -145,8 +149,49 @@ struct LightPageView: View {
 
     // MARK: - Szenen
 
+    // MARK: - Eigene Voreinstellungen
+
+    private var presetCard: some View {
+        Card(title: "Voreinstellungen") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
+                                     count: orientation == .portrait ? 3 : 5), spacing: 12) {
+                ForEach(light.presets) { preset in
+                    PresetTile(preset: preset, isActive: light.activePreset == preset.name) {
+                        light.applyPreset(preset)
+                    }
+                    .contextMenu {
+                        Button("Mit aktuellem Licht überschreiben") { light.savePreset(named: preset.name) }
+                        Button("Löschen", role: .destructive) { light.deletePreset(preset) }
+                    }
+                }
+                Button {
+                    newPresetName = ""
+                    isNaming = true
+                } label: {
+                    Label("Aktuelles speichern", systemImage: "plus")
+                        .font(.callout.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [5])))
+                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .alert("Voreinstellung speichern", isPresented: $isNaming) {
+            TextField("Name", text: $newPresetName)
+            Button("Speichern") { light.savePreset(named: newPresetName) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Speichert \(Int(light.kelvin)) K und \(Int(light.brightness)) %.")
+        }
+    }
+
+    // MARK: - Szenen (eingeklappt)
+
     private var sceneCard: some View {
-        Card(title: "Szenen") {
+        Card {
+            DisclosureGroup(isExpanded: $showScenes) {
             VStack(alignment: .leading, spacing: 12) {
                 TextField("Suchen", text: $search)
                     .textFieldStyle(.roundedBorder)
@@ -161,6 +206,10 @@ struct LightPageView: View {
                                   toggleFavorite: { light.toggleFavorite(scene) })
                     }
                 }
+            }
+            .padding(.top, 8)
+            } label: {
+                Text("Govee-Szenen (\(light.scenes.count))").font(.headline).foregroundStyle(.secondary)
             }
         }
     }
@@ -275,6 +324,38 @@ private struct SegmentShape: Shape {
         path.addArc(center: center, radius: outer - thickness, startAngle: end, endAngle: start, clockwise: true)
         path.closeSubpath()
         return path
+    }
+}
+
+private struct PresetTile: View {
+    let preset: LightPreset
+    let isActive: Bool
+    let apply: () -> Void
+
+    var body: some View {
+        Button(action: apply) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(preset.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text("\(preset.kelvin) K · \(preset.brightness) %")
+                    .font(.caption.monospacedDigit())
+                    .opacity(0.7)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(Self.tint(preset.kelvin).opacity(isActive ? 0.9 : 0.25), in: RoundedRectangle(cornerRadius: 14))
+            .foregroundStyle(isActive ? .black : .white)
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Ungefähre Lichtfarbe zum Weißton: warm orange bis kühl bläulich.
+    private static func tint(_ kelvin: Int) -> Color {
+        let t = min(max(Double(kelvin - 2200) / 4300, 0), 1)
+        return Color(red: 1 - 0.3 * t, green: 0.65 + 0.2 * t, blue: 0.3 + 0.7 * t)
     }
 }
 

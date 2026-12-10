@@ -163,3 +163,23 @@ nonisolated struct LightScene: Equatable, Hashable, Sendable, Codable, Identifia
 
     var id: String { name }
 }
+
+/// Eigene Lichteinstellung (Weißton + Helligkeit), lokal per LAN sofort anwendbar.
+nonisolated struct LightPreset: Equatable, Hashable, Sendable, Codable, Identifiable {
+    var name: String
+    var kelvin: Int
+    var brightness: Int
+
+    var id: String { name }
+
+    static let defaults: [LightPreset] = [
+        LightPreset(name: "Chill", kelvin: 2700, brightness: 35),
+        LightPreset(name: "Lesen", kelvin: 3500, brightness: 80),
+        LightPreset(name: "Arbeiten", kelvin: 5000, brightness: 100),
+    ]
+
+    static func decodeList(_ data: Data?) -> [LightPreset] {
+        guard let data, let list = try? JSONDecoder().decode([LightPreset].self, from: data) else { return defaults }
+        return list
+    }
+}

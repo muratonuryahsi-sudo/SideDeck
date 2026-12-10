@@ -120,3 +120,27 @@ struct GoveeColorMessageTests {
         #expect(whiteData["colorTemInKelvin"] as? Int == 4000)
     }
 }
+
+struct LightPresetTests {
+    @Test func standardwerteOhneGespeicherteDaten() {
+        #expect(LightPreset.decodeList(nil).map(\.name) == ["Chill", "Lesen", "Arbeiten"])
+        #expect(LightPreset.decodeList(Data("kaputt".utf8)) == LightPreset.defaults)
+    }
+
+    @Test func speichernUndUeberschreiben() throws {
+        let defaults = try #require(UserDefaults(suiteName: "wingdeck-test-\(UUID().uuidString)"))
+        let light = LightController(defaults: defaults)
+        light.kelvin = 3000
+        light.brightness = 50
+        light.savePreset(named: " Abend ")
+        light.kelvin = 3200
+        light.savePreset(named: "Abend")
+        #expect(light.presets.last == LightPreset(name: "Abend", kelvin: 3200, brightness: 50))
+        #expect(light.presets.filter { $0.name == "Abend" }.count == 1)
+
+        let reloaded = LightController(defaults: defaults)
+        #expect(reloaded.presets == light.presets)
+        reloaded.deletePreset(LightPreset(name: "Abend", kelvin: 0, brightness: 0))
+        #expect(!reloaded.presets.contains { $0.name == "Abend" })
+    }
+}
