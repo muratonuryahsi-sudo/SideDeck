@@ -30,9 +30,10 @@ final class AccessibilityPermission {
         }
     }
 
-    /// Trägt SideDeck in die Liste der Bedienungshilfen ein (Schalter noch aus) und öffnet die Einstellungen.
+    /// Nur auf ausdrücklichen Tipp: Der Prompt trägt SideDeck in die Liste der Bedienungshilfen ein
+    /// (Schalter noch aus); ohne ihn fehlt die App dort und müsste per „+“ hinzugefügt werden.
     func openSettings() {
-        let options = ["AXTrustedCheckOptionPrompt": false] as CFDictionary
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         isTrusted = AXIsProcessTrustedWithOptions(options)
         NSWorkspace.shared.open(Self.settingsURL)
     }
