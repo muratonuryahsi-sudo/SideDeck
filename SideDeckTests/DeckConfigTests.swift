@@ -116,4 +116,44 @@ struct DeckConfigStoreTests {
         #expect(store.config == custom)
         #expect(store.error == nil)
     }
+
+    /// Wartet bis zu zwei Sekunden darauf, dass der Store die neue Config übernimmt.
+    private func waitForConfig(_ store: DeckConfigStore, _ expected: DeckConfig) async -> Bool {
+        for _ in 0..<40 {
+            if store.config == expected { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
+
+    @Test func laedtNachAenderungInPlaceAutomatischNeu() async throws {
+        let file = temporaryFile()
+        let store = DeckConfigStore(fileURL: file)
+        store.load()
+        store.startWatching()
+
+        let custom = DeckConfig(buttons: [DeckButton(title: "In place", action: .url("https://a.example"))])
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: DeckConfig.encoder.encode(custom))
+        try handle.close()
+
+        #expect(await waitForConfig(store, custom))
+    }
+
+    @Test func laedtNachAtomaremSpeichernAutomatischNeu() async throws {
+        let file = temporaryFile()
+        let store = DeckConfigStore(fileURL: file)
+        store.load()
+        store.startWatching()
+
+        let first = DeckConfig(buttons: [DeckButton(title: "Atomar 1", action: .url("https://b.example"))])
+        try DeckConfig.encoder.encode(first).write(to: file, options: .atomic)
+        #expect(await waitForConfig(store, first))
+
+        // Zweites Ersetzen prüft, dass der Datei-Watcher nach dem Ersetzen neu angelegt wurde.
+        let second = DeckConfig(buttons: [DeckButton(title: "Atomar 2", action: .url("https://c.example"))])
+        try DeckConfig.encoder.encode(second).write(to: file, options: .atomic)
+        #expect(await waitForConfig(store, second))
+    }
 }

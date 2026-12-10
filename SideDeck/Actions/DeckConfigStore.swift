@@ -15,7 +15,8 @@ final class DeckConfigStore {
 
     let fileURL: URL
 
-    @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var directoryWatcher: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var fileWatcher: DispatchSourceFileSystemObject?
 
     static var defaultFileURL: URL {
         URL.applicationSupportDirectory
@@ -44,19 +45,41 @@ final class DeckConfigStore {
         }
     }
 
-    /// Beobachtet den Ordner statt der Datei, weil Editoren beim Speichern die Datei ersetzen (atomic write).
+    /// Beobachtet Ordner und Datei: Der Ordner meldet atomares Speichern (Datei wird ersetzt),
+    /// die Datei meldet Änderungen in place. Nach jedem Ereignis wird die Datei neu beobachtet,
+    /// weil sie beim Ersetzen eine neue Identität bekommt.
     func startWatching() {
-        guard watcher == nil else { return }
-        let descriptor = open(fileURL.deletingLastPathComponent().path, O_EVTONLY)
-        guard descriptor >= 0 else { return }
-
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
-        source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.load() }
+        guard directoryWatcher == nil else { return }
+        directoryWatcher = Self.watch(path: fileURL.deletingLastPathComponent().path, events: .write) { [weak self] in
+            self?.fileDidChange()
         }
+        watchFile()
+    }
+
+    private func fileDidChange() {
+        load()
+        watchFile()
+    }
+
+    private func watchFile() {
+        fileWatcher?.cancel()
+        fileWatcher = Self.watch(path: fileURL.path, events: [.write, .extend, .delete, .rename]) { [weak self] in
+            self?.fileDidChange()
+        }
+    }
+
+    private static func watch(
+        path: String,
+        events: DispatchSource.FileSystemEvent,
+        handler: @escaping @MainActor () -> Void
+    ) -> DispatchSourceFileSystemObject? {
+        let descriptor = open(path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: events, queue: .main)
+        source.setEventHandler { MainActor.assumeIsolated { handler() } }
         source.setCancelHandler { close(descriptor) }
         source.resume()
-        watcher = source
+        return source
     }
 
     private static func describe(_ error: DecodingError) -> String {
