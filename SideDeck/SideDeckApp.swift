@@ -6,27 +6,34 @@
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct SideDeckApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        let displays = appDelegate.displayManager
+
+        Settings {
+            SettingsView()
+                .environment(displays)
         }
-        .modelContainer(sharedModelContainer)
+        .commands {
+            CommandMenu("Display") {
+                Button("Move to Next Display") { displays.moveToNextDisplay() }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                Divider()
+                Toggle("Fill Screen", isOn: Binding(
+                    get: { displays.fillScreen },
+                    set: { displays.fillScreen = $0 }
+                ))
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                Toggle("Always on Top", isOn: Binding(
+                    get: { displays.alwaysOnTop },
+                    set: { displays.alwaysOnTop = $0 }
+                ))
+                .keyboardShortcut("t", modifiers: [.command, .option])
+            }
+        }
     }
 }
