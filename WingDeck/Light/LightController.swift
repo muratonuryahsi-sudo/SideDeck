@@ -48,6 +48,10 @@ final class LightController {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var errorTask: Task<Void, Never>?
     @ObservationIgnored private var pickTask: Task<Void, Never>?
+    /// Laufende Segment-Anfragen. Ein neuer Befehl für die ganze Lampe bricht sie ab,
+    /// damit verspätete Segmentfarben die neue Farbe nicht wieder überschreiben.
+    @ObservationIgnored private var segmentTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var busyCount = 0
     private static let favoritesKey = "lightFavoriteScenes"
     private static let presetsKey = "lightPresets"
 
@@ -158,13 +162,13 @@ final class LightController {
             // Mitte: Ganzlampen-Farbe setzen, danach den Ring wiederherstellen.
             centerColor = newColor
             let ring = SegmentGroup.grouping(segmentColors, skipping: newColor)
-            perform {
+            perform(segments: .replace) {
                 try await GoveeLAN.shared.run(.color(newColor), device: device.device)
                 try await Self.sendSegments(ring, to: device)
             }
         } else {
             let groups = [SegmentGroup(color: newColor, segments: selectedSegments.sorted())]
-            perform { try await Self.sendSegments(groups, to: device) }
+            perform(segments: .add) { try await Self.sendSegments(groups, to: device) }
         }
     }
 
@@ -188,7 +192,7 @@ final class LightController {
         activeScene = nil
         activePreset = preset.name
         isWhiteMode = true
-        perform { [device] in
+        perform(segments: .cancel) { [device] in
             let selector = device?.device
             try await GoveeLAN.shared.run(.turn(on: true), device: selector)
             try await GoveeLAN.shared.run(.colorTemperature(preset.kelvin), device: selector)
@@ -220,7 +224,9 @@ final class LightController {
     }
 
     private func runLAN(_ command: GoveeCommand) {
-        perform { [device] in
+        // Alles außer Helligkeit wirkt auf die ganze Lampe: ausstehende Segmentfarben verwerfen.
+        let segments: SegmentWork = if case .brightness = command { .keep } else { .cancel }
+        perform(segments: segments) { [device] in
             try await GoveeLAN.shared.run(command, device: device?.device)
         }
     }
@@ -231,7 +237,7 @@ final class LightController {
         guard let device else { return }
         activeScene = scene.name
         isOn = true
-        perform {
+        perform(segments: .cancel) {
             try await GoveeCloud.shared.control(device, type: "devices.capabilities.dynamic_scene",
                                                 instance: "lightScene", value: scene.value)
         }
@@ -259,33 +265,58 @@ final class LightController {
         isWhiteMode = false
         // Gleiche Farben in einer Anfrage bündeln, um das Cloud-Limit zu schonen.
         let groups = SegmentGroup.grouping(colors)
-        perform { try await Self.sendSegments(groups, to: device) }
+        perform(segments: .replace) { try await Self.sendSegments(groups, to: device) }
     }
 
+    /// Parallel, weil jede Segment-Anfrage in der Govee-Cloud 7–12 s dauert; abgelehnte (429)
+    /// Anfragen wiederholt `GoveeCloud.control` selbst.
     private static func sendSegments(_ groups: [SegmentGroup], to device: CloudDevice) async throws {
-        for group in groups {
-            let value: JSONValue = .object([
-                "segment": .array(group.segments.map { .int($0) }),
-                "rgb": .int(group.color.packed),
-            ])
-            try await GoveeCloud.shared.control(device, type: "devices.capabilities.segment_color_setting",
-                                                instance: "segmentedColorRgb", value: value)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for segmentGroup in groups {
+                let value: JSONValue = .object([
+                    "segment": .array(segmentGroup.segments.map { .int($0) }),
+                    "rgb": .int(segmentGroup.color.packed),
+                ])
+                group.addTask {
+                    try await GoveeCloud.shared.control(device, type: "devices.capabilities.segment_color_setting",
+                                                        instance: "segmentedColorRgb", value: value)
+                }
+            }
+            try await group.waitForAll()
         }
     }
 
     // MARK: - Ausführung
 
-    private func perform(_ work: @escaping @Sendable () async throws -> Void) {
+    /// - Parameter segments: `.add` ist zusätzliche Segmentarbeit, `.replace` ersetzt alle laufende
+    ///   Segmentarbeit, `.cancel` ist ein Befehl für die ganze Lampe und bricht Segmentarbeit ab.
+    private func perform(segments: SegmentWork = .keep, _ work: @escaping @Sendable () async throws -> Void) {
+        if segments == .replace || segments == .cancel {
+            segmentTasks.forEach { $0.cancel() }
+            segmentTasks.removeAll()
+        }
+        busyCount += 1
         isBusy = true
-        Task {
-            defer { isBusy = false }
+        let task = Task {
+            defer {
+                busyCount -= 1
+                isBusy = busyCount > 0
+            }
             do {
                 try await work()
+            } catch is CancellationError {
+            } catch let error as URLError where error.code == .cancelled {
             } catch {
                 show(error)
             }
         }
+        if segments == .add || segments == .replace {
+            segmentTasks.removeAll { $0.isCancelled }
+            segmentTasks.append(task)
+        }
     }
+
+    private enum SegmentWork { case keep, add, replace, cancel }
 
     private func show(_ error: Error) {
         self.error = error.localizedDescription

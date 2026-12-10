@@ -55,10 +55,11 @@ actor GoveeCloud {
                                         type: type, instance: instance, value: value)
         // Bei Ratenbegrenzung (429) kurz warten und bis zu dreimal neu versuchen,
         // damit z. B. ein Regenbogen über 13 Segmente nicht halb gesetzt bleibt.
-        for attempt in 0..<4 {
+        for attempt in 0..<6 {
             let (data, status) = try await request("device/control", body: body)
-            if Self.isRateLimited(status: status, data: data), attempt < 3 {
-                try await Task.sleep(for: .seconds(1.5 * Double(attempt + 1)))
+            if Self.isRateLimited(status: status, data: data), attempt < 5 {
+                // Zufälliger Anteil, damit parallele Anfragen nicht gleichzeitig erneut anklopfen.
+                try await Task.sleep(for: .seconds(1.5 * Double(attempt + 1) + Double.random(in: 0...1.5)))
                 continue
             }
             if data.isEmpty, status != 200 { throw Self.error(code: status, message: nil) }
@@ -131,7 +132,7 @@ actor GoveeCloud {
             throw ActionError(message: "Kein Govee-API-Key im Keychain")
         }
         var request = URLRequest(url: Self.baseURL.appendingPathComponent(path))
-        request.timeoutInterval = 10
+        request.timeoutInterval = 30 // Segmentbefehle brauchen in der Govee-Cloud oft 7–12 s
         request.setValue(key, forHTTPHeaderField: "Govee-API-Key")
         if let body {
             request.httpMethod = "POST"
