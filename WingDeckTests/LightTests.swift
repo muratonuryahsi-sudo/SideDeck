@@ -74,6 +74,8 @@ struct GoveeCloudRequestTests {
         #expect(lamp.colorTemperatureRange == 2200...6500)
         #expect(lamp.has("segmentedColorRgb"))
         #expect(!lamp.has("lightScene"))
+        #expect(lamp.centerSegment == 12)
+        #expect(lamp.ringSegmentCount == 12)
     }
 
     @Test func parstSzenen() throws {

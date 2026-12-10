@@ -127,16 +127,17 @@ struct LightPageView: View {
         @Bindable var light = light
         return Card(title: "Segmente") {
             VStack(spacing: 14) {
-                SegmentRing(colors: light.segmentColors, selection: $light.selectedSegments)
+                SegmentRing(colors: light.segmentColors, center: light.centerSegment, selection: $light.selectedSegments)
                     .frame(width: 240, height: 240)
                     .frame(maxWidth: .infinity)
                 Text(light.selectedSegments.isEmpty
-                     ? "Segment antippen, dann Farbe wählen"
-                     : "Ausgewählt: \(light.selectedSegments.sorted().map { String($0 + 1) }.joined(separator: ", "))")
+                     ? "Ring-Segment oder Mitte antippen, dann Farbe wählen"
+                     : "Ausgewählt: \(light.selectedSegments.sorted().map { $0 == light.centerSegment ? "Mitte" : String($0 + 1) }.joined(separator: ", "))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Alle") { light.selectedSegments = Set(0..<light.segmentCount) }
+                    Button("Ring") { light.selectedSegments = Set(0..<light.ringSegmentCount) }
                     Button("Keine") { light.selectedSegments = [] }
                     Spacer()
                     Button { light.applyRainbow() } label: { Label("Regenbogen", systemImage: "rainbow") }
@@ -283,14 +284,30 @@ private struct LabeledSlider: View {
 /// Ring aus Segmenten; Antippen wählt ein Segment an oder ab.
 private struct SegmentRing: View {
     let colors: [RGBColor]
+    /// Index des Mittellichts; wird als Kreis in der Mitte gezeichnet statt als Ringsegment.
+    let center: Int?
     @Binding var selection: Set<Int>
+
+    private func toggle(_ index: Int) {
+        if selection.contains(index) { selection.remove(index) } else { selection.insert(index) }
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let size = min(proxy.size.width, proxy.size.height)
-            let count = max(colors.count, 1)
+            let ringCount = min(center ?? colors.count, colors.count)
+            let count = max(ringCount, 1)
             ZStack {
-                ForEach(colors.indices, id: \.self) { index in
+                if let center, center < colors.count {
+                    Circle()
+                        .fill(colors[center].swiftUI)
+                        .overlay(Circle().stroke(.white, lineWidth: selection.contains(center) ? 4 : 0))
+                        .overlay(Text("Mitte").font(.caption.bold()).foregroundStyle(.black.opacity(0.6)))
+                        .frame(width: size * 0.48, height: size * 0.48)
+                        .contentShape(Circle())
+                        .onTapGesture { toggle(center) }
+                }
+                ForEach(0..<ringCount, id: \.self) { index in
                     let gap = 2.0
                     let start = Angle.degrees(Double(index) / Double(count) * 360 - 90 + gap)
                     let end = Angle.degrees(Double(index + 1) / Double(count) * 360 - 90 - gap)
@@ -301,9 +318,7 @@ private struct SegmentRing: View {
                                 .stroke(.white, lineWidth: selection.contains(index) ? 4 : 0)
                         )
                         .contentShape(SegmentShape(start: start, end: end, thickness: size * 0.2))
-                        .onTapGesture {
-                            if selection.contains(index) { selection.remove(index) } else { selection.insert(index) }
-                        }
+                        .onTapGesture { toggle(index) }
                 }
             }
             .frame(width: size, height: size)

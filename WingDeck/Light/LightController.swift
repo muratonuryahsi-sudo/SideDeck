@@ -50,6 +50,8 @@ final class LightController {
     }
 
     var segmentCount: Int { device?.colorSegmentCount ?? 0 }
+    var ringSegmentCount: Int { device?.ringSegmentCount ?? 0 }
+    var centerSegment: Int? { device?.centerSegment }
 
     /// Favoriten zuerst, sonst alphabetisch wie von Govee geliefert.
     func filteredScenes(matching search: String) -> [LightScene] {
@@ -209,17 +211,18 @@ final class LightController {
     }
 
     func applyRainbow() {
-        applyPerSegment(RGBColor.rainbow(count: segmentCount))
+        applyPerSegment(RGBColor.rainbow(count: ringSegmentCount))
     }
 
-    /// Verlauf von der aktuellen Farbe zu Weiß über alle Segmente.
+    /// Verlauf von der aktuellen Farbe zu Weiß über den Ring.
     func applyGradient(to end: RGBColor = .white) {
-        applyPerSegment(RGBColor.gradient(from: color, to: end, count: segmentCount))
+        applyPerSegment(RGBColor.gradient(from: color, to: end, count: ringSegmentCount))
     }
 
+    /// Färbt den Ring (Segmente 0…n-1); das Mittellicht bleibt unverändert.
     private func applyPerSegment(_ colors: [RGBColor]) {
-        guard colors.count == segmentCount, !colors.isEmpty else { return }
-        segmentColors = colors
+        guard colors.count == ringSegmentCount, !colors.isEmpty, segmentColors.count >= colors.count else { return }
+        segmentColors.replaceSubrange(0..<colors.count, with: colors)
         activeScene = nil
         // Gleiche Farben in einer Anfrage bündeln, um das Cloud-Limit zu schonen.
         var groups: [(RGBColor, [Int])] = []
