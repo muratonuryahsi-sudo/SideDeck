@@ -24,9 +24,15 @@ enum LegacyMigration {
 
         let manager = FileManager.default
         let oldConfig = oldSupportDirectory.appendingPathComponent("deck.json")
+        var configDone = true
         if manager.fileExists(atPath: oldConfig.path), !manager.fileExists(atPath: newConfigFile.path) {
-            try? manager.createDirectory(at: newConfigFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? manager.copyItem(at: oldConfig, to: newConfigFile)
+            do {
+                try manager.createDirectory(at: newConfigFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try manager.copyItem(at: oldConfig, to: newConfigFile)
+            } catch {
+                // Beim nächsten Start erneut versuchen.
+                configDone = false
+            }
         }
 
         if let legacyDefaults {
@@ -37,6 +43,8 @@ enum LegacyMigration {
             }
         }
 
-        defaults.set(true, forKey: migratedKey)
+        if configDone {
+            defaults.set(true, forKey: migratedKey)
+        }
     }
 }

@@ -109,4 +109,23 @@ struct LegacyMigrationTests {
 
         #expect(try String(contentsOf: newFile, encoding: .utf8) == "neu")
     }
+
+    @Test func fehlgeschlagenesKopierenWirdBeimNaechstenStartWiederholt() throws {
+        let root = temporaryDirectory()
+        let oldDirectory = root.appendingPathComponent("SideDeck")
+        try FileManager.default.createDirectory(at: oldDirectory, withIntermediateDirectories: true)
+        try Data("alt".utf8).write(to: oldDirectory.appendingPathComponent("deck.json"))
+        // Ziel liegt unter einer Datei statt eines Ordners: Anlegen des Ordners schlägt fehl.
+        let blocker = root.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+        let defaults = freshDefaults()
+
+        LegacyMigration.run(oldSupportDirectory: oldDirectory, newConfigFile: blocker.appendingPathComponent("deck.json"), legacyDefaults: nil, defaults: defaults)
+        #expect(!defaults.bool(forKey: LegacyMigration.migratedKey))
+
+        let newFile = root.appendingPathComponent("WingDeck/deck.json")
+        LegacyMigration.run(oldSupportDirectory: oldDirectory, newConfigFile: newFile, legacyDefaults: nil, defaults: defaults)
+        #expect(defaults.bool(forKey: LegacyMigration.migratedKey))
+        #expect(try String(contentsOf: newFile, encoding: .utf8) == "alt")
+    }
 }
