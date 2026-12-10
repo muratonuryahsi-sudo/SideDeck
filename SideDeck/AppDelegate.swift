@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let displayManager = DisplayManager()
     let systemStats = SystemStatsProvider()
     let deckStore = DeckConfigStore()
+    let accessibility = AccessibilityPermission()
     private let actionRunner = ActionRunner()
     private var window: DeckWindow?
 
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .environment(displayManager)
                 .environment(systemStats)
                 .environment(deckStore)
+                .environment(accessibility)
         )
         // Die Fenstergröße bestimmt der DisplayManager, nicht der SwiftUI-Inhalt.
         hostingView.sizingOptions = []
@@ -48,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemStats.start()
         deckStore.load()
         deckStore.startWatching()
+        accessibility.startMonitoring()
     }
 
     /// Klick aufs Dock-Symbol holt das Dashboard zurück.

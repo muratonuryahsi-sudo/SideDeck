@@ -72,6 +72,11 @@ nonisolated struct DeckConfig: Equatable, Sendable, Codable {
     var version: Int = 1
     var buttons: [DeckButton]
 
+    /// `keys`-Aktionen brauchen die Bedienungshilfen-Freigabe.
+    var needsAccessibility: Bool {
+        buttons.contains { if case .keys = $0.action { true } else { false } }
+    }
+
     static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
