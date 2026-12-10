@@ -5,27 +5,18 @@
 
 import SwiftUI
 
-/// M0-Platzhalter: zeigt, auf welchem Bildschirm das Dashboard liegt, und wechselt
-/// das Layout zwischen Hoch- und Querformat.
+/// Dashboard-Container: Kopfzeile mit aktuellem Bildschirm, System-Seite und Fenster-Steuerung.
 struct DeckView: View {
     @Environment(DisplayManager.self) private var displays
 
     var body: some View {
         GeometryReader { proxy in
             let orientation = Orientation(size: proxy.size)
-            let columns = Array(
-                repeating: GridItem(.flexible(), spacing: 16),
-                count: orientation == .portrait ? 2 : 4
-            )
 
             VStack(alignment: .leading, spacing: 24) {
                 header(orientation: orientation)
 
-                LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(1...8, id: \.self) { index in
-                        PlaceholderTile(title: "Button \(index)")
-                    }
-                }
+                SystemPageView(orientation: orientation)
 
                 Spacer(minLength: 0)
 
@@ -66,20 +57,5 @@ struct DeckView: View {
             Toggle("On Top", isOn: $displays.alwaysOnTop)
         }
         .toggleStyle(.switch)
-    }
-}
-
-/// Großer, fingertauglicher Platzhalter für spätere Deck-Buttons.
-private struct PlaceholderTile: View {
-    let title: String
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 18)
-            .fill(.white.opacity(0.08))
-            .overlay {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-            }
-            .frame(minHeight: 110)
     }
 }
