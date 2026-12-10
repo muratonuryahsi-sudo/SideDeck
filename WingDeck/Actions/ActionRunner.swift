@@ -38,6 +38,11 @@ final class ActionRunner {
             try await Self.runProcess("/bin/zsh", ["-lc", command])
         case .keys(let text):
             try sendKeys(text)
+        case .govee(let text, let device):
+            guard let command = GoveeCommand(parsing: text) else {
+                throw ActionError(message: "Ungültiger Govee-Befehl: \(text) (on, off, toggle, brightness:40)")
+            }
+            try await GoveeLAN.shared.run(command, device: device)
         }
     }
 
