@@ -1,6 +1,6 @@
 //
 //  SystemSampler.swift
-//  SideDeck
+//  WingDeck
 //
 //  Liest die Systemwerte über Mach, sysctl, getifaddrs, IOKit und `ps` aus.
 //  Läuft als eigener Actor, damit der Main-Thread nie auf Systemaufrufe wartet.

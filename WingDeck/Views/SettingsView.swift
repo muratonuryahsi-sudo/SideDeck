@@ -1,6 +1,6 @@
 //
 //  SettingsView.swift
-//  SideDeck
+//  WingDeck
 //
 
 import SwiftUI

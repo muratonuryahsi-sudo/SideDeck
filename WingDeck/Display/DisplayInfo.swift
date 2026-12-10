@@ -1,6 +1,6 @@
 //
 //  DisplayInfo.swift
-//  SideDeck
+//  WingDeck
 //
 
 import CoreGraphics

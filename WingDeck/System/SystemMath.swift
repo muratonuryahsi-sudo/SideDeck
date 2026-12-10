@@ -1,6 +1,6 @@
 //
 //  SystemMath.swift
-//  SideDeck
+//  WingDeck
 //
 //  Reine Rechenlogik für die System-Seite, ohne Systemaufrufe, damit sie testbar bleibt.
 //

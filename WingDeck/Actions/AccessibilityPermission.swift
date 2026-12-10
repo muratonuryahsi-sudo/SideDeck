@@ -1,6 +1,6 @@
 //
 //  AccessibilityPermission.swift
-//  SideDeck
+//  WingDeck
 //
 
 import AppKit
@@ -30,7 +30,7 @@ final class AccessibilityPermission {
         }
     }
 
-    /// Nur auf ausdrücklichen Tipp: Der Prompt trägt SideDeck in die Liste der Bedienungshilfen ein
+    /// Nur auf ausdrücklichen Tipp: Der Prompt trägt WingDeck in die Liste der Bedienungshilfen ein
     /// (Schalter noch aus); ohne ihn fehlt die App dort und müsste per „+“ hinzugefügt werden.
     func openSettings() {
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary

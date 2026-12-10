@@ -1,13 +1,13 @@
 //
-//  SideDeckUITests.swift
-//  SideDeckUITests
+//  WingDeckUITests.swift
+//  WingDeckUITests
 //
 //  Created by Murat Onur Yahsi on 10.12.26.
 //
 
 import XCTest
 
-final class SideDeckUITests: XCTestCase {
+final class WingDeckUITests: XCTestCase {
 
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.

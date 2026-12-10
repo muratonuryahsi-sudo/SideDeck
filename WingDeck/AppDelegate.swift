@@ -1,12 +1,12 @@
 //
 //  AppDelegate.swift
-//  SideDeck
+//  WingDeck
 //
 
 import AppKit
 import SwiftUI
 
-/// Nicht aktivierendes Panel: Ein Tipp aufs Deck holt SideDeck nicht nach vorne, damit
+/// Nicht aktivierendes Panel: Ein Tipp aufs Deck holt WingDeck nicht nach vorne, damit
 /// Aktionen (vor allem Tastenkombinationen) bei der zuletzt benutzten App ankommen.
 final class DeckWindow: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -15,12 +15,19 @@ final class DeckWindow: NSPanel {
 
 /// Erstellt das Dashboard-Fenster selbst, weil SwiftUI-Szenen sich nicht gezielt auf einem Bildschirm platzieren lassen.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let displayManager = DisplayManager()
+    let displayManager: DisplayManager
     let systemStats = SystemStatsProvider()
     let deckStore = DeckConfigStore()
     let accessibility = AccessibilityPermission()
     private let actionRunner = ActionRunner()
     private var window: DeckWindow?
+
+    override init() {
+        // Vor dem DisplayManager, der seine Einstellungen schon im init liest.
+        LegacyMigration.run()
+        displayManager = DisplayManager()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = DeckWindow(
@@ -29,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "SideDeck"
+        window.title = "WingDeck"
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
