@@ -1,6 +1,6 @@
 //
 //  DeckView.swift
-//  SideDeck
+//  WingDeck
 //
 
 import SwiftUI
@@ -68,7 +68,7 @@ struct DeckView: View {
 
     private func title(orientation: Orientation) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("SideDeck")
+            Text("WingDeck")
                 .font(.system(size: 30, weight: .bold, design: .rounded))
             if let current = displays.current {
                 Text("\(current.name) · \(current.resolutionText) · \(orientation.rawValue)")

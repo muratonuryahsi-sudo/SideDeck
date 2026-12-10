@@ -1,6 +1,6 @@
 //
 //  DisplayManager.swift
-//  SideDeck
+//  WingDeck
 //
 
 import AppKit
@@ -46,7 +46,7 @@ final class DisplayManager {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
-    @ObservationIgnored private let log = Logger(subsystem: "de.muratonuryahsi.SideDeck", category: "Display")
+    @ObservationIgnored private let log = Logger(subsystem: "de.muratonuryahsi.WingDeck", category: "Display")
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

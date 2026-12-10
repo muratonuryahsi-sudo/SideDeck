@@ -1,6 +1,6 @@
 //
 //  DeckConfigStore.swift
-//  SideDeck
+//  WingDeck
 //
 
 import Foundation
@@ -20,7 +20,7 @@ final class DeckConfigStore {
 
     static var defaultFileURL: URL {
         URL.applicationSupportDirectory
-            .appendingPathComponent("SideDeck", isDirectory: true)
+            .appendingPathComponent("WingDeck", isDirectory: true)
             .appendingPathComponent("deck.json")
     }
 

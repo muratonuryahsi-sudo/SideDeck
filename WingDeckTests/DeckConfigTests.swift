@@ -1,12 +1,12 @@
 //
 //  DeckConfigTests.swift
-//  SideDeckTests
+//  WingDeckTests
 //
 
 import CoreGraphics
 import Foundation
 import Testing
-@testable import SideDeck
+@testable import WingDeck
 
 struct DeckConfigCodingTests {
     @Test func dekodiertAlleAktionstypen() throws {
@@ -85,7 +85,7 @@ struct KeyComboTests {
 struct DeckConfigStoreTests {
     private func temporaryFile() -> URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("SideDeckTests-\(UUID().uuidString)")
+            .appendingPathComponent("WingDeckTests-\(UUID().uuidString)")
             .appendingPathComponent("deck.json")
     }
 

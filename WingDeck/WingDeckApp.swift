@@ -1,6 +1,6 @@
 //
-//  SideDeckApp.swift
-//  SideDeck
+//  WingDeckApp.swift
+//  WingDeck
 //
 //  Created by Murat Onur Yahsi on 10.12.26.
 //
@@ -8,7 +8,7 @@
 import SwiftUI
 
 @main
-struct SideDeckApp: App {
+struct WingDeckApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {

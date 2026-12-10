@@ -1,6 +1,6 @@
 //
 //  SystemPageView.swift
-//  SideDeck
+//  WingDeck
 //
 
 import SwiftUI

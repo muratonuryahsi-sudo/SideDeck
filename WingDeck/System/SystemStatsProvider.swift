@@ -1,6 +1,6 @@
 //
 //  SystemStatsProvider.swift
-//  SideDeck
+//  WingDeck
 //
 
 import AppKit

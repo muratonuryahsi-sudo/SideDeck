@@ -1,6 +1,6 @@
 //
 //  DeckConfig.swift
-//  SideDeck
+//  WingDeck
 //
 //  Modell der Buttons auf der Actions-Seite, gespeichert als JSON.
 //

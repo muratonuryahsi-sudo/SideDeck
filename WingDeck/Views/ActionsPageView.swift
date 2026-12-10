@@ -1,6 +1,6 @@
 //
 //  ActionsPageView.swift
-//  SideDeck
+//  WingDeck
 //
 
 import SwiftUI
@@ -64,8 +64,8 @@ private struct AccessibilityHintCard: View {
                 .font(.headline)
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. „Einstellungen öffnen“ tippen: Datenschutz & Sicherheit → Bedienungshilfen öffnet sich.")
-                Text("2. Den Schalter bei **SideDeck** einschalten und mit Touch ID oder Passwort bestätigen.")
-                Text("3. Fehlt SideDeck in der Liste: unten auf „+“ tippen und diese App wählen:")
+                Text("2. Den Schalter bei **WingDeck** einschalten und mit Touch ID oder Passwort bestätigen.")
+                Text("3. Fehlt WingDeck in der Liste: unten auf „+“ tippen und diese App wählen:")
                 Text(accessibility.appPath)
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)

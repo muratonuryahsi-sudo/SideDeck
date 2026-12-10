@@ -1,10 +1,10 @@
 //
 //  SystemMathTests.swift
-//  SideDeckTests
+//  WingDeckTests
 //
 
 import Testing
-@testable import SideDeck
+@testable import WingDeck
 
 struct CPUUsageTests {
     @Test func auslastungAusTickDifferenz() {
