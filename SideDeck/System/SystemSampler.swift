@@ -17,6 +17,14 @@ nonisolated struct VolumeStat: Equatable, Sendable, Identifiable {
     let isInternal: Bool
 
     var id: String { name }
+
+    /// Freier Platz für die Anzeige. Der APFS-Wert "für wichtige Nutzung" ist am genauesten,
+    /// aber Nicht-APFS-Volumes (z. B. ExFAT) liefern dort 0 statt nil: dann zählt der einfache Wert.
+    static func availableBytes(importantUsage: Int64?, plain: Int?) -> Int64 {
+        if let importantUsage, importantUsage > 0 { return importantUsage }
+        return Int64(plain ?? 0)
+    }
+
     var usedFraction: Double {
         totalBytes > 0 ? Double(totalBytes - availableBytes) / Double(totalBytes) : 0
     }
@@ -174,8 +182,10 @@ actor SystemSampler {
                   values.volumeIsBrowsable == true,
                   let total = values.volumeTotalCapacity, total > 0
             else { return nil }
-            let available = values.volumeAvailableCapacityForImportantUsage
-                ?? values.volumeAvailableCapacity.map(Int64.init) ?? 0
+            let available = VolumeStat.availableBytes(
+                importantUsage: values.volumeAvailableCapacityForImportantUsage,
+                plain: values.volumeAvailableCapacity
+            )
             return VolumeStat(
                 name: values.volumeLocalizedName ?? url.lastPathComponent,
                 totalBytes: Int64(total),
