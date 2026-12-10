@@ -65,8 +65,10 @@ final class LightController {
         defer { isLoading = false }
 
         // LAN zuerst: liefert den aktuellen Zustand ohne Internet.
+        var gotStatus = false
         if let status = try? await GoveeLAN.shared.status(device: device?.device) {
             apply(status)
+            gotStatus = true
         }
 
         hasKey = GoveeKeychain.readKey() != nil
@@ -75,6 +77,10 @@ final class LightController {
             let lights = try await GoveeCloud.shared.devices().filter { $0.has("powerSwitch") }
             device = lights.first { $0.has("segmentedColorRgb") } ?? lights.first
             if let device {
+                // Bei mehreren Lampen war der LAN-Abruf ohne Gerät mehrdeutig: jetzt gezielt nachholen.
+                if !gotStatus, let status = try? await GoveeLAN.shared.status(device: device.device) {
+                    apply(status)
+                }
                 if segmentColors.count != device.colorSegmentCount {
                     segmentColors = Array(repeating: color, count: device.colorSegmentCount)
                 }
