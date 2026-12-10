@@ -20,9 +20,11 @@ nonisolated enum DeckAction: Equatable, Sendable, Codable {
     case script(String)
     /// Tastenkombination wie `cmd+shift+4`, siehe `KeyCombo`.
     case keys(String)
+    /// Govee-Leuchte über LAN: `on`, `off`, `toggle`, `brightness:40`. `device` optional (IP, ID oder SKU).
+    case govee(String, device: String?)
 
-    private enum CodingKeys: String, CodingKey { case type, value }
-    private enum Kind: String, Codable { case app, open, url, shortcut, script, keys }
+    private enum CodingKeys: String, CodingKey { case type, value, device }
+    private enum Kind: String, Codable { case app, open, url, shortcut, script, keys, govee }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,6 +36,7 @@ nonisolated enum DeckAction: Equatable, Sendable, Codable {
         case .shortcut: self = .shortcut(value)
         case .script: self = .script(value)
         case .keys: self = .keys(value)
+        case .govee: self = .govee(value, device: try container.decodeIfPresent(String.self, forKey: .device))
         }
     }
 
@@ -46,9 +49,13 @@ nonisolated enum DeckAction: Equatable, Sendable, Codable {
         case .shortcut(let v): (.shortcut, v)
         case .script(let v): (.script, v)
         case .keys(let v): (.keys, v)
+        case .govee(let v, _): (.govee, v)
         }
         try container.encode(kind, forKey: .type)
         try container.encode(value, forKey: .value)
+        if case .govee(_, let device?) = self {
+            try container.encode(device, forKey: .device)
+        }
     }
 }
 
@@ -93,8 +100,8 @@ nonisolated struct DeckConfig: Equatable, Sendable, Codable {
         DeckButton(title: "workspace", symbol: "folder.fill", color: "teal", action: .open("~/workspace")),
         DeckButton(title: "HKA", symbol: "graduationcap.fill", color: "teal", action: .open("~/HKA")),
         DeckButton(title: "GitHub", symbol: "chevron.left.forwardslash.chevron.right", color: "gray", action: .url("https://github.com")),
-        DeckButton(title: "Licht an", symbol: "lightbulb.max.fill", color: "yellow", action: .shortcut("Licht an")),
-        DeckButton(title: "Licht aus", symbol: "lightbulb.slash", color: "gray", action: .shortcut("Licht aus")),
+        DeckButton(title: "Licht an", symbol: "lightbulb.max.fill", color: "yellow", action: .govee("on", device: nil)),
+        DeckButton(title: "Licht aus", symbol: "lightbulb.slash", color: "gray", action: .govee("off", device: nil)),
         DeckButton(title: "Pomodoro", symbol: "timer", color: "red", action: .shortcut("Start Pomodoro")),
         DeckButton(title: "Bildschirme aus", symbol: "display", color: "gray", action: .script("pmset displaysleepnow")),
         DeckButton(title: "Screenshot", symbol: "camera.viewfinder", color: "pink", action: .keys("cmd+shift+4")),
