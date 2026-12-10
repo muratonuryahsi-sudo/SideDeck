@@ -6,8 +6,9 @@
 import AppKit
 import SwiftUI
 
-/// Randloses Fenster, das trotzdem Tastatur- und Klickfokus bekommen darf.
-final class DeckWindow: NSWindow {
+/// Nicht aktivierendes Panel: Ein Tipp aufs Deck holt SideDeck nicht nach vorne, damit
+/// Aktionen (vor allem Tastenkombinationen) bei der zuletzt benutzten App ankommen.
+final class DeckWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }
@@ -16,23 +17,27 @@ final class DeckWindow: NSWindow {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let displayManager = DisplayManager()
     let systemStats = SystemStatsProvider()
+    let deckStore = DeckConfigStore()
+    private let actionRunner = ActionRunner()
     private var window: DeckWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = DeckWindow(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         window.title = "SideDeck"
         window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.backgroundColor = .black
 
-        let hostingView = NSHostingView(rootView: DeckView()
+        let hostingView = NSHostingView(rootView: DeckView(runner: actionRunner)
                 .environment(displayManager)
                 .environment(systemStats)
+                .environment(deckStore)
         )
         // Die Fenstergröße bestimmt der DisplayManager, nicht der SwiftUI-Inhalt.
         hostingView.sizingOptions = []
@@ -41,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.window = window
         displayManager.attach(window)
         systemStats.start()
+        deckStore.load()
+        deckStore.startWatching()
     }
 
     /// Klick aufs Dock-Symbol holt das Dashboard zurück.
