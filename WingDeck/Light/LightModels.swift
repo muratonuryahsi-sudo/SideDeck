@@ -148,18 +148,6 @@ nonisolated struct CloudDevice: Equatable, Sendable, Codable {
     }
 
     var colorSegmentCount: Int { segmentCount("segmentedColorRgb") }
-
-    /// Modelle, bei denen das letzte Farbsegment das große Mittellicht ist (an der Lampe geprüft).
-    private static let skusWithCenterSegment: Set<String> = ["H60A1"]
-
-    /// Index des Mittellichts, falls das Modell eines hat.
-    var centerSegment: Int? {
-        guard Self.skusWithCenterSegment.contains(sku.uppercased()), colorSegmentCount > 1 else { return nil }
-        return colorSegmentCount - 1
-    }
-
-    /// Segmente des äußeren Rings (ohne Mittellicht).
-    var ringSegmentCount: Int { centerSegment ?? colorSegmentCount }
     var brightnessSegmentCount: Int { segmentCount("segmentedBrightness") }
 
     var colorTemperatureRange: ClosedRange<Int>? {
