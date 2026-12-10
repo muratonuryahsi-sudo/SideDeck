@@ -97,12 +97,14 @@ final class DisplayManager {
         current = target
         window.level = alwaysOnTop ? .floating : .normal
 
+        // Den Panel-Typ (nicht aktivierend) beim Umschalten des Rahmens beibehalten.
+        let panelMask = window.styleMask.intersection(.nonactivatingPanel)
         let frame: NSRect
         if fillScreen {
-            window.styleMask = [.borderless]
+            window.styleMask = panelMask.union(.borderless)
             frame = screen.visibleFrame
         } else {
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.styleMask = panelMask.union([.titled, .closable, .miniaturizable, .resizable])
             let area = screen.visibleFrame
             frame = area.insetBy(dx: area.width * 0.1, dy: area.height * 0.1)
         }

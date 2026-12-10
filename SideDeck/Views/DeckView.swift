@@ -5,22 +5,44 @@
 
 import SwiftUI
 
-/// Dashboard-Container: Kopfzeile mit aktuellem Bildschirm, System-Seite und Fenster-Steuerung.
+/// Seiten des Dashboards, umschaltbar über die Leiste unten.
+enum DeckPage: String, CaseIterable, Identifiable {
+    case system = "System"
+    case actions = "Actions"
+
+    var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .system: "gauge.with.dots.needle.67percent"
+        case .actions: "square.grid.3x3.fill"
+        }
+    }
+}
+
+/// Dashboard-Container: Kopfzeile mit Fenster-Steuerung, aktuelle Seite, Seitenleiste unten.
 struct DeckView: View {
     @Environment(DisplayManager.self) private var displays
+    let runner: ActionRunner
+
+    @AppStorage("selectedPage") private var page: DeckPage = .system
 
     var body: some View {
         GeometryReader { proxy in
             let orientation = Orientation(size: proxy.size)
 
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 header(orientation: orientation)
 
-                SystemPageView(orientation: orientation)
+                Group {
+                    switch page {
+                    case .system: SystemPageView(orientation: orientation)
+                    case .actions: ActionsPageView(orientation: orientation, runner: runner)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                Spacer(minLength: 0)
-
-                controls
+                tabBar
             }
             .padding(24)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -30,32 +52,64 @@ struct DeckView: View {
     }
 
     private func header(orientation: Orientation) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        @Bindable var displays = displays
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center) {
+                title(orientation: orientation)
+                Spacer()
+                controls(displays: $displays)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                title(orientation: orientation)
+                controls(displays: $displays)
+            }
+        }
+    }
+
+    private func title(orientation: Orientation) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text("SideDeck")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold, design: .rounded))
             if let current = displays.current {
                 Text("\(current.name) · \(current.resolutionText) · \(orientation.rawValue)")
-                    .font(.headline)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var controls: some View {
-        @Bindable var displays = displays
-        return HStack(spacing: 16) {
+    private func controls(displays: Bindable<DisplayManager>) -> some View {
+        HStack(spacing: 16) {
             Button {
-                displays.moveToNextDisplay()
+                displays.wrappedValue.moveToNextDisplay()
             } label: {
                 Label("Next Display", systemImage: "rectangle.portrait.and.arrow.right")
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
             }
-            .controlSize(.large)
-
-            Toggle("Fill", isOn: $displays.fillScreen)
-            Toggle("On Top", isOn: $displays.alwaysOnTop)
+            Toggle("Fill", isOn: displays.fillScreen)
+            Toggle("On Top", isOn: displays.alwaysOnTop)
         }
         .toggleStyle(.switch)
+        .controlSize(.large)
+    }
+
+    /// Große Tabs, damit sie auf dem iPad per Finger gut treffbar sind.
+    private var tabBar: some View {
+        HStack(spacing: 12) {
+            ForEach(DeckPage.allCases) { candidate in
+                Button {
+                    page = candidate
+                } label: {
+                    Label(candidate.rawValue, systemImage: candidate.symbol)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(
+                            candidate == page ? Color.white.opacity(0.18) : Color.white.opacity(0.06),
+                            in: RoundedRectangle(cornerRadius: 14)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }
