@@ -84,3 +84,18 @@ struct UptimeFormatTests {
         #expect(UptimeFormat.string(seconds: 3 * 86400 + 4 * 3600 + 59 * 60) == "3d 4h")
     }
 }
+
+struct VolumeAvailableTests {
+    @Test func apfsNimmtWertFuerWichtigeNutzung() {
+        #expect(VolumeStat.availableBytes(importantUsage: 22_000, plain: 19_000) == 22_000)
+    }
+
+    @Test func exfatLiefertNullUndFaelltAufEinfachenWertZurueck() {
+        // Echter Fall: SAMSUNG (ExFAT) meldet important = 0, frei sind aber ~972 GB.
+        #expect(VolumeStat.availableBytes(importantUsage: 0, plain: 972_171_771_904) == 972_171_771_904)
+    }
+
+    @Test func ohneWerteNull() {
+        #expect(VolumeStat.availableBytes(importantUsage: nil, plain: nil) == 0)
+    }
+}
