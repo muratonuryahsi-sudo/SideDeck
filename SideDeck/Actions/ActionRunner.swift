@@ -22,12 +22,16 @@ final class ActionRunner {
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw ActionError(message: "Nicht gefunden: \(path)")
             }
-            NSWorkspace.shared.open(url)
+            guard NSWorkspace.shared.open(url) else {
+                throw ActionError(message: "Konnte nicht geöffnet werden: \(path)")
+            }
         case .url(let text):
             guard let url = URL(string: text), url.scheme != nil else {
                 throw ActionError(message: "Ungültige URL: \(text)")
             }
-            NSWorkspace.shared.open(url)
+            guard NSWorkspace.shared.open(url) else {
+                throw ActionError(message: "Keine App für diese URL: \(text)")
+            }
         case .shortcut(let name):
             try await Self.runProcess("/usr/bin/shortcuts", ["run", name])
         case .script(let command):
