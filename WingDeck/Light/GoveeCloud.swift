@@ -38,7 +38,7 @@ actor GoveeCloud {
     private static let baseURL = URL(string: "https://openapi.api.govee.com/router/api/v1/")!
 
     func devices() async throws -> [CloudDevice] {
-        let data = try await request("user/devices", body: nil)
+        let data = try await checkedRequest("user/devices", body: nil)
         return try Self.parseDevices(data)
     }
 
@@ -47,14 +47,29 @@ actor GoveeCloud {
             "requestId": UUID().uuidString,
             "payload": ["sku": device.sku, "device": device.device],
         ])
-        return try Self.parseScenes(try await request("device/scenes", body: body))
+        return try Self.parseScenes(try await checkedRequest("device/scenes", body: body))
     }
 
     func control(_ device: CloudDevice, type: String, instance: String, value: JSONValue) async throws {
         let body = try Self.controlBody(requestID: UUID().uuidString, sku: device.sku, device: device.device,
                                         type: type, instance: instance, value: value)
-        let data = try await request("device/control", body: body)
-        try Self.checkCode(data)
+        // Bei Ratenbegrenzung (429) kurz warten und bis zu dreimal neu versuchen,
+        // damit z. B. ein Regenbogen über 13 Segmente nicht halb gesetzt bleibt.
+        for attempt in 0..<4 {
+            let (data, status) = try await request("device/control", body: body)
+            if Self.isRateLimited(status: status, data: data), attempt < 3 {
+                try await Task.sleep(for: .seconds(1.5 * Double(attempt + 1)))
+                continue
+            }
+            if data.isEmpty, status != 200 { throw Self.error(code: status, message: nil) }
+            try Self.checkCode(data)
+            return
+        }
+    }
+
+    static func isRateLimited(status: Int, data: Data) -> Bool {
+        struct Response: Decodable { let code: Int }
+        return status == 429 || (try? JSONDecoder().decode(Response.self, from: data))?.code == 429
     }
 
     // MARK: - Reine Hilfsfunktionen (getestet)
@@ -105,7 +120,13 @@ actor GoveeCloud {
 
     // MARK: - HTTP
 
-    private func request(_ path: String, body: Data?) async throws -> Data {
+    private func checkedRequest(_ path: String, body: Data?) async throws -> Data {
+        let (data, status) = try await request(path, body: body)
+        if status != 200, data.isEmpty { throw Self.error(code: status, message: nil) }
+        return data
+    }
+
+    private func request(_ path: String, body: Data?) async throws -> (Data, Int) {
         guard let key = GoveeKeychain.readKey() else {
             throw ActionError(message: "Kein Govee-API-Key im Keychain")
         }
@@ -118,9 +139,6 @@ actor GoveeCloud {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200, data.isEmpty {
-            throw Self.error(code: http.statusCode, message: nil)
-        }
-        return data
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 }

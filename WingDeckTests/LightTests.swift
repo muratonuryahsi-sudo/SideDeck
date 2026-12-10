@@ -86,6 +86,12 @@ struct GoveeCloudRequestTests {
         #expect(scenes[0].value == .object(["paramId": .int(17040), "id": .int(10170)]))
     }
 
+    @Test func erkenntRatenbegrenzung() {
+        #expect(GoveeCloud.isRateLimited(status: 429, data: Data()))
+        #expect(GoveeCloud.isRateLimited(status: 200, data: Data(#"{"code":429,"msg":"too many"}"#.utf8)))
+        #expect(!GoveeCloud.isRateLimited(status: 200, data: Data(#"{"code":200}"#.utf8)))
+    }
+
     @Test func fehlerAntwortWirdGemeldet() {
         let response = #"{"code":401,"message":"Unauthorized"}"#
         #expect(throws: ActionError.self) {
