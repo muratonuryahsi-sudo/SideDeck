@@ -15,6 +15,7 @@ final class DeckWindow: NSWindow {
 /// Erstellt das Dashboard-Fenster selbst, weil SwiftUI-Szenen sich nicht gezielt auf einem Bildschirm platzieren lassen.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let displayManager = DisplayManager()
+    let systemStats = SystemStatsProvider()
     private var window: DeckWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -29,13 +30,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.backgroundColor = .black
 
-        let hostingView = NSHostingView(rootView: DeckView().environment(displayManager))
+        let hostingView = NSHostingView(rootView: DeckView()
+                .environment(displayManager)
+                .environment(systemStats)
+        )
         // Die Fenstergröße bestimmt der DisplayManager, nicht der SwiftUI-Inhalt.
         hostingView.sizingOptions = []
         window.contentView = hostingView
 
         self.window = window
         displayManager.attach(window)
+        systemStats.start()
     }
 
     /// Klick aufs Dock-Symbol holt das Dashboard zurück.
