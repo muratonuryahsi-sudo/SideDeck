@@ -39,3 +39,12 @@ struct SwipeDetectorTests {
         #expect(detector.add(dx: 30, dy: 90) == nil)
     }
 }
+
+struct DragSwipeTests {
+    @Test func einFingerWischen() {
+        #expect(SwipeDetector.step(forDrag: -120, height: 10) == 1)
+        #expect(SwipeDetector.step(forDrag: 120, height: -20) == -1)
+        #expect(SwipeDetector.step(forDrag: -50, height: 0) == nil)    // zu kurz
+        #expect(SwipeDetector.step(forDrag: -120, height: 90) == nil)  // eher vertikal
+    }
+}

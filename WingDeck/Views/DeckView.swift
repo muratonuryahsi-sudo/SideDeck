@@ -48,6 +48,14 @@ struct DeckView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                // Ein-Finger-Wischen blättert; Slider und Farbwähler fangen ihr Ziehen selbst ab.
+                .gesture(DragGesture(minimumDistance: 30).onEnded { value in
+                    if let step = SwipeDetector.step(forDrag: value.translation.width,
+                                                     height: value.translation.height) {
+                        withAnimation(.easeOut(duration: 0.2)) { page = page.moved(by: step) }
+                    }
+                })
 
                 tabBar
             }

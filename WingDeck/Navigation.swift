@@ -58,6 +58,15 @@ nonisolated struct SwipeDetector {
     }
 }
 
+extension SwipeDetector {
+    /// Ein-Finger-Wischen (Ziehen) über die Seite: +1 nächste, -1 vorige Seite.
+    /// Nur deutlich horizontale, ausreichend lange Bewegungen zählen.
+    static func step(forDrag width: Double, height: Double, threshold: Double = 80) -> Int? {
+        guard abs(width) >= threshold, abs(width) > 2 * abs(height) else { return nil }
+        return width < 0 ? 1 : -1
+    }
+}
+
 /// Lauscht auf Scroll-Ereignisse im Deck-Fenster und blättert die Seiten.
 final class SwipePager {
     private var monitor: Any?
