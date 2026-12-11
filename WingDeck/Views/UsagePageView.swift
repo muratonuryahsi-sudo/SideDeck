@@ -80,6 +80,12 @@ private struct SourceCard: View {
                     .font(.callout)
                     .foregroundStyle(.orange)
                     .textSelection(.enabled)
+                // Angezeigte Werte stammen dann aus einem früheren Abruf.
+                if !source.usages.isEmpty, let fetched = source.fetchedAt {
+                    Text("Werte vom letzten erfolgreichen Abruf vor \(UsageMeter.countdown(to: now, from: fetched))")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
         }
         .padding(18)
