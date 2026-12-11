@@ -81,6 +81,27 @@ struct ClaudeUsageTests {
     }
 }
 
+struct ClaudeOAuthUsageTests {
+    @Test func liestUsageEndpunkt() throws {
+        let json = #"{"five_hour":{"utilization":62.0,"utilization_precise":61.9,"resets_at":"2026-12-11T03:00:00.820722+00:00"},"seven_day":{"utilization":9.0,"resets_at":"2026-12-15T22:00:00.820747+00:00"},"seven_day_opus":null}"#
+        let now = Date(timeIntervalSince1970: 1_796_947_000)
+        let usage = try ClaudeUsage.parseOAuth(Data(json.utf8), at: now)
+        #expect(usage.meters.map(\.title) == ["5 Std", "Woche"])
+        #expect(abs(usage.meters[0].usedFraction - 0.619) < 0.0001)
+        #expect(abs(usage.meters[1].usedFraction - 0.09) < 0.0001)
+        let reset = try #require(usage.meters[0].resetsAt)
+        #expect(abs(reset.timeIntervalSince1970 - 1_796_958_000.82) < 0.01)
+        #expect(usage.updatedAt == now)
+    }
+
+    @Test func tokenAusKeychainJSON() throws {
+        let json = #"{"claudeAiOauth":{"accessToken":"abc","refreshToken":"r","expiresAt":2000000}}"#
+        let token = try ClaudeUsage.token(fromCredentials: Data(json.utf8))
+        #expect(token.accessToken == "abc")
+        #expect(token.expiresAt == Date(timeIntervalSince1970: 2000))
+    }
+}
+
 struct UsageMeterTests {
     @Test func abgelaufenesFensterGiltAlsLeer() {
         let now = Date(timeIntervalSince1970: 1000)

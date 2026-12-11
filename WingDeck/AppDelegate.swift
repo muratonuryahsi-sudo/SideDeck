@@ -61,7 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemStats.start()
         deckStore.load()
         deckStore.startWatching()
-        usage.start()
+        // Unter Tests keine Abfragen (Schlüsselbund-Dialoge, gh/agy-Prozesse).
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            usage.start()
+        }
         accessibility.startMonitoring()
     }
 

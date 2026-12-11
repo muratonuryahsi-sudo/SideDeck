@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import Security
 
 @Observable
 final class UsageStore {
@@ -30,6 +31,9 @@ final class UsageStore {
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastSlowRefresh = Date.distantPast
+    /// Letzte erfolgreiche Direktabfrage bei Claude und deren Fehler.
+    @ObservationIgnored private var claudePolled: ProviderUsage?
+    @ObservationIgnored private var claudePollError: Error?
     /// gh und agy fragen Server ab: höchstens alle 5 Minuten.
     private static let slowInterval: TimeInterval = 300
 
@@ -53,10 +57,18 @@ final class UsageStore {
             lastSlowRefresh = Date()
             async let copilot = Self.capture { try await Self.loadCopilot() }
             async let antigravity = Self.capture { try await Self.loadAntigravity() }
+            async let claudePoll = Self.capture { try await Self.pollClaude() }
             update("Copilot", with: await copilot)
             update("Antigravity", with: await antigravity)
+            switch await claudePoll {
+            case .success(let usages):
+                claudePolled = usages.first
+                claudePollError = nil
+            case .failure(let error):
+                claudePollError = error
+            }
         }
-        update("Claude", with: await claude)
+        update("Claude", with: Self.newestClaude(bridge: await claude, polled: claudePolled, pollError: claudePollError))
         update("Codex", with: await codex)
     }
 
@@ -76,7 +88,52 @@ final class UsageStore {
         do { return .success(try await work()) } catch { return .failure(error) }
     }
 
+    /// Claude hat zwei Quellen: Bridge-Datei (nur bei Claude Code im Terminal) und Direktabfrage.
+    /// Angezeigt wird die frischere; ein Fehler nur, wenn keine Quelle Werte hat.
+    private static func newestClaude(bridge: Result<[ProviderUsage], Error>, polled: ProviderUsage?,
+                                     pollError: Error?) -> Result<[ProviderUsage], Error> {
+        let fromBridge = (try? bridge.get())?.first
+        let candidates = [fromBridge, polled].compactMap { $0 }
+        if let newest = candidates.max(by: { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }) {
+            return .success([newest])
+        }
+        if let pollError { return .failure(pollError) }
+        return bridge
+    }
+
     // MARK: - Quellen
+
+    /// Fragt die Limits so ab, wie Claude Code es selbst tut (inoffiziell). Liest nur das Token aus dem
+    /// Schlüsselbund und erneuert es nie, damit Claude Codes eigene Anmeldung unberührt bleibt.
+    private nonisolated static func pollClaude() async throws -> [ProviderUsage] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "Claude Code-credentials",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw UsageError(message: "Claude-Anmeldung im Schlüsselbund nicht lesbar (\(status))")
+        }
+        let token = try ClaudeUsage.token(fromCredentials: data)
+        if let expires = token.expiresAt, expires <= Date() {
+            throw UsageError(message: "Claude-Token abgelaufen: Claude Code einmal benutzen, dann erneuert es sich")
+        }
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
+        request.timeoutInterval = 15
+        request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        let (body, response) = try await URLSession.shared.data(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else {
+            throw UsageError(message: code == 401
+                ? "Claude-Token abgelaufen: Claude Code einmal benutzen, dann erneuert es sich"
+                : "Claude-Abfrage fehlgeschlagen (HTTP \(code))")
+        }
+        return [try ClaudeUsage.parseOAuth(body, at: Date())]
+    }
 
     private nonisolated static func loadClaude() async throws -> [ProviderUsage] {
         guard let data = try? Data(contentsOf: claudeFile) else {

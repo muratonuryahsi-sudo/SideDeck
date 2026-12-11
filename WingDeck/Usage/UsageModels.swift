@@ -209,4 +209,53 @@ nonisolated enum ClaudeUsage {
         return ProviderUsage(name: "Claude", meters: meters,
                              updatedAt: file.updated_at.map(Date.init(timeIntervalSince1970:)))
     }
+
+    // MARK: Direktabfrage (inoffiziell)
+
+    /// Antwort von https://api.anthropic.com/api/oauth/usage, wie sie Claude Code selbst nutzt.
+    static func parseOAuth(_ data: Data, at now: Date) throws -> ProviderUsage {
+        struct Window: Decodable { let utilization: Double?; let utilization_precise: Double?; let resets_at: String? }
+        struct Response: Decodable { let five_hour: Window?; let seven_day: Window? }
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        let windows: [(String, Window?)] = [("5 Std", response.five_hour), ("Woche", response.seven_day)]
+        let meters = windows.compactMap { title, window -> UsageMeter? in
+            guard let window, let used = window.utilization_precise ?? window.utilization else { return nil }
+            return UsageMeter(title: title, usedFraction: used / 100, resetsAt: window.resets_at.flatMap(parseDate))
+        }
+        guard !meters.isEmpty else { throw UsageError(message: "Claude: Antwort ohne Limits") }
+        return ProviderUsage(name: "Claude", meters: meters, updatedAt: now)
+    }
+
+    struct OAuthToken: Equatable, Sendable {
+        let accessToken: String
+        let expiresAt: Date?
+    }
+
+    /// Inhalt des Keychain-Eintrags „Claude Code-credentials“.
+    static func token(fromCredentials data: Data) throws -> OAuthToken {
+        struct Credentials: Decodable {
+            struct OAuth: Decodable { let accessToken: String; let expiresAt: Double? }
+            let claudeAiOauth: OAuth?
+        }
+        guard let oauth = try JSONDecoder().decode(Credentials.self, from: data).claudeAiOauth else {
+            throw UsageError(message: "Claude: kein OAuth-Token im Schlüsselbund")
+        }
+        return OAuthToken(accessToken: oauth.accessToken,
+                          expiresAt: oauth.expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) })
+    }
+
+    /// ISO 8601 mit Mikrosekunden („2026-12-11T03:00:00.820722+00:00“).
+    private static func parseDate(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: text) { return date }
+        // ISO8601DateFormatter versteht nur Millisekunden: Nachkommastellen kürzen.
+        if let dot = text.firstIndex(of: "."),
+           let zone = text[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
+            let fraction = text[text.index(after: dot)..<zone].prefix(3)
+            if let date = formatter.date(from: String(text[..<dot]) + "." + fraction + String(text[zone...])) { return date }
+        }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)
+    }
 }
