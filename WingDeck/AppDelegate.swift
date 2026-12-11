@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// Nicht aktivierendes Panel: Ein Tipp aufs Deck holt WingDeck nicht nach vorne, damit
@@ -23,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let usage = UsageStore()
     private let actionRunner = ActionRunner()
     private var window: DeckWindow?
+    private let swipePager = SwipePager()
+    private let hotKeys = GlobalHotKeys()
 
     override init() {
         // Vor dem DisplayManager, der seine Einstellungen schon im init liest.
@@ -58,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.window = window
         displayManager.attach(window)
+        swipePager.install(on: window)
+        registerHotKeys()
         systemStats.start()
         deckStore.load()
         deckStore.startWatching()
@@ -72,5 +77,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         window?.makeKeyAndOrderFront(nil)
         return true
+    }
+
+    // MARK: - Globale Tastenkürzel
+
+    private func registerHotKeys() {
+        var shortcuts: [GlobalHotKeys.Shortcut] = [
+            .init(keyCode: kVK_ANSI_W, title: "Zeigen/Verbergen") { [weak self] in self?.toggleWindow() },
+            .init(keyCode: kVK_RightArrow, title: "Nächster Bildschirm") { [weak self] in
+                self?.displayManager.isHidden = false
+                self?.displayManager.moveToNextDisplay()
+            },
+        ]
+        let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6]
+        for (index, page) in DeckPage.allCases.enumerated() where index < digits.count {
+            shortcuts.append(.init(keyCode: digits[index], title: page.rawValue) { [weak self] in
+                DeckPage.current = page
+                self?.displayManager.isHidden = false
+            })
+        }
+        hotKeys.register(shortcuts)
+    }
+
+    private func toggleWindow() {
+        displayManager.isHidden.toggle()
     }
 }
