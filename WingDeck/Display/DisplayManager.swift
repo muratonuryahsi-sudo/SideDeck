@@ -18,6 +18,14 @@ final class DisplayManager {
 
     private(set) var displays: [DisplayInfo] = []
     private(set) var current: DisplayInfo?
+    /// Per Tastenkürzel verborgen: Neu-Platzieren (Bildschirmwechsel, Einstellungen) holt das Deck
+    /// dann nicht ungefragt wieder nach vorne.
+    var isHidden = false {
+        didSet {
+            guard isHidden != oldValue else { return }
+            if isHidden { window?.orderOut(nil) } else { placeWindow() }
+        }
+    }
 
     /// Gewünschter Bildschirm, gemerkt über den Anzeigenamen.
     var preferredName: String? {
@@ -109,7 +117,7 @@ final class DisplayManager {
             frame = area.insetBy(dx: area.width * 0.1, dy: area.height * 0.1)
         }
         window.setFrame(frame, display: true)
-        window.makeKeyAndOrderFront(nil)
+        if !isHidden { window.makeKeyAndOrderFront(nil) }
         log.info("Dashboard auf \(target.name, privacy: .public) \(NSStringFromRect(frame), privacy: .public)")
     }
 

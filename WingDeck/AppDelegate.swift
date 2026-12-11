@@ -85,28 +85,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var shortcuts: [GlobalHotKeys.Shortcut] = [
             .init(keyCode: kVK_ANSI_W, title: "Zeigen/Verbergen") { [weak self] in self?.toggleWindow() },
             .init(keyCode: kVK_RightArrow, title: "Nächster Bildschirm") { [weak self] in
+                self?.displayManager.isHidden = false
                 self?.displayManager.moveToNextDisplay()
-                self?.showWindow()
             },
         ]
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6]
         for (index, page) in DeckPage.allCases.enumerated() where index < digits.count {
             shortcuts.append(.init(keyCode: digits[index], title: page.rawValue) { [weak self] in
                 DeckPage.current = page
-                self?.showWindow()
+                self?.displayManager.isHidden = false
             })
         }
         hotKeys.register(shortcuts)
     }
 
     private func toggleWindow() {
-        guard let window else { return }
-        if window.isVisible { window.orderOut(nil) } else { showWindow() }
-    }
-
-    private func showWindow() {
-        guard let window, !window.isVisible else { return }
-        displayManager.refresh()
-        window.orderFrontRegardless()
+        displayManager.isHidden.toggle()
     }
 }
