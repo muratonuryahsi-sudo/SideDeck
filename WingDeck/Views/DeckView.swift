@@ -27,6 +27,7 @@ enum DeckPage: String, CaseIterable, Identifiable {
 /// Dashboard-Container: Kopfzeile mit Fenster-Steuerung, aktuelle Seite, Seitenleiste unten.
 struct DeckView: View {
     @Environment(DisplayManager.self) private var displays
+    @Environment(\.openSettings) private var openSettings
     let runner: ActionRunner
 
     @AppStorage("selectedPage") private var page: DeckPage = .system
@@ -93,6 +94,13 @@ struct DeckView: View {
             }
             Toggle("Fill", isOn: displays.fillScreen)
             Toggle("On Top", isOn: displays.alwaysOnTop)
+            Button {
+                // Das Deck ist ein nicht aktivierendes Panel: App erst nach vorne holen.
+                NSApp.activate()
+                openSettings()
+            } label: {
+                Label("Einstellungen", systemImage: "gearshape")
+            }
         }
         .toggleStyle(.switch)
         .controlSize(.large)
